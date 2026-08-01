@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Space+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* colors — off-road / instrumentation palette */
+  --color-ink: #14170f;
+  --color-panel: #1d2318;
+  --color-line: #3a4030;
+  --color-trail: #7fb238;
+  --color-flag: #e8a33d;
+  --color-siren: #d8432e;
+  --color-sand: #f2efe4;
+  --color-muted: #9ca38c;
+
+  /* fonts */
+  --font-display: 'Oswald', sans-serif;
+  --font-mono-timer: 'Space Mono', monospace;
+  --font-body: 'IBM Plex Sans', sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+  button {
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  button:hover {
+    opacity: 0.85;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--color-trail) !important;
+  }
+}
+
+@keyframes atv-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.atv-blink {
+  animation: atv-blink 1s step-start infinite;
+}
