@@ -103,25 +103,32 @@ Tinggal dorong ke GitHub:
    git config user.email "email@kamu.com"
    ```
 
-## Deploy ke Netlify
+## Deploy ke Vercel
 
-File `netlify.toml` sudah disiapkan (build command & folder publish sudah
-diatur), jadi tinggal pilih salah satu cara:
+File `vercel.json` udah disiapin (Vercel sebenernya juga auto-detect project
+Vite meski tanpa file ini, tapi ini bikin setting-nya eksplisit). Dua cara:
 
 **Cara A — lewat GitHub (disarankan, auto-deploy tiap push):**
-1. Push dulu ke GitHub (lihat bagian di atas).
-2. Buka [app.netlify.com](https://app.netlify.com) → "Add new site" →
-   "Import an existing project" → pilih repo GitHub-nya.
-3. Netlify otomatis kebaca `npm run build` dan folder `dist` dari
-   `netlify.toml`. Klik "Deploy".
-4. Setiap kali kamu `git push`, Netlify otomatis build & deploy ulang.
+1. Push dulu ke GitHub (lihat bagian Git di atas).
+2. Buka [vercel.com/new](https://vercel.com/new) → pilih repo GitHub-nya
+   → "Import".
+3. Vercel otomatis kebaca framework Vite + `vercel.json`. Klik "Deploy".
+4. Setiap kali kamu `git push`, Vercel otomatis build & deploy ulang, dan
+   tiap pull request dapat preview URL sendiri.
 
 **Cara B — langsung dari komputer, tanpa GitHub:**
 ```bash
-npm install -g netlify-cli
-netlify login
-netlify init
-netlify deploy --prod
+npm install -g vercel
+vercel login
+vercel        # deploy preview, buat mastiin semua beres
+vercel --prod # deploy ke production
 ```
-`netlify init` bakal nanya mau bikin site baru atau konek ke yang sudah
-ada, dan otomatis pakai setting dari `netlify.toml`.
+Command `vercel` bakal nanya beberapa pertanyaan setup (nama project, dll)
+sekali di awal, abis itu tinggal `vercel --prod` tiap mau update.
+
+## Deploy ke Netlify (alternatif)
+
+File `netlify.toml` juga udah disiapin kalau suatu saat mau pindah/coba
+Netlify — caranya mirip, tinggal ganti [app.netlify.com](https://app.netlify.com)
+→ "Add new site" → "Import an existing project", atau pakai `netlify-cli`
+(`npm i -g netlify-cli && netlify login && netlify init && netlify deploy --prod`).
