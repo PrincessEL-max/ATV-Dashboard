@@ -1,6 +1,5 @@
 export const RATE = 25000 // Rp per session
 export const SESSION_MIN = 15 // minutes per session
-export const STORAGE_KEY = 'atv-dashboard-state'
 
 export const DEFAULT_UNITS = [
   { id: 'u1', name: 'ATV 01', status: 'standby', session: null },

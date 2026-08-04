@@ -19,7 +19,7 @@ src/
   lib/
     constants.js       tarif, durasi sesi, warna, unit default
     format.js           format Rupiah, countdown, batas hari/minggu/bulan
-    storage.js           baca/tulis localStorage
+    storage.js           baca/tulis data lewat API dashboard-state
   App.jsx              nyusun semua komponen jadi satu halaman
   main.jsx             entry point React
   index.css            import font + tema warna Tailwind (lihat @theme)
@@ -57,19 +57,20 @@ npm run preview
 
 ## Soal penyimpanan data
 
-Data (unit, transaksi, antrean) disimpan di **localStorage browser** —
-artinya nempel di satu browser/device aja. Kalau dashboard-nya dibuka dari
-device lain, datanya kosong lagi dari awal. Ini paling gampang buat mulai
-tapi ada batasnya:
+Data (unit, transaksi, antrean) disimpan di **Netlify Database** (Postgres
+terkelola), lewat fungsi backend di `netlify/functions/dashboard-state.mts`.
+Artinya:
 
-- Cocok kalau cuma dipakai dari satu perangkat (misal satu tablet/laptop
-  di meja operator).
-- Kalau nanti butuh beberapa device lihat data yang sama secara live
-  (misal ada tablet di lokasi ATV + laptop di kasir), langkah selanjutnya
-  adalah ganti isi `src/lib/storage.js` supaya baca/tulis ke backend
-  (contoh: Supabase, Firebase, atau API sendiri) bukan ke localStorage.
-  Karena semua pemanggilan baca/tulis data sudah lewat `loadState()` dan
-  `saveState()` di satu file itu, komponen lain nggak perlu diubah.
+- Semua device/browser yang buka dashboard ini melihat data yang sama,
+  live — nggak nempel di satu browser aja seperti sebelumnya.
+- Skema tabel (`units`, `transactions`, `queue`) ada di `db/schema.ts`.
+  Setiap kali skema diubah, jalankan `npx drizzle-kit generate --name ...`
+  buat bikin file migrasi baru di `netlify/database/migrations/` — Netlify
+  otomatis menjalankannya sebelum deploy.
+- Frontend tetap manggil `loadState()` / `saveState()` di
+  `src/lib/storage.js`, cuma isinya sekarang `fetch` ke
+  `/api/dashboard-state` bukan `localStorage`. Komponen lain nggak perlu
+  diubah.
 
 ## Menyesuaikan tarif / tampilan
 

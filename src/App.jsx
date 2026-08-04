@@ -40,7 +40,7 @@ export default function App() {
 
         {saveError && (
           <div className="text-xs rounded-md px-3 py-2 font-body bg-panel text-flag border border-flag">
-            Gagal menyimpan perubahan terakhir ke penyimpanan lokal browser.
+            Gagal menyimpan perubahan terakhir ke server. Cek koneksi internet, lalu tekan segarkan.
           </div>
         )}
 

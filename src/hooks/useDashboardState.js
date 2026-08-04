@@ -20,21 +20,26 @@ export function useDashboardState() {
 
   // ---- load once on mount ----
   useEffect(() => {
-    const saved = loadState()
-    if (saved) {
-      setUnits(Array.isArray(saved.units) && saved.units.length ? saved.units : DEFAULT_UNITS)
-      setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
-      setQueue(Array.isArray(saved.queue) ? saved.queue : [])
+    let cancelled = false
+    loadState().then((saved) => {
+      if (cancelled) return
+      if (saved) {
+        setUnits(Array.isArray(saved.units) && saved.units.length ? saved.units : DEFAULT_UNITS)
+        setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
+        setQueue(Array.isArray(saved.queue) ? saved.queue : [])
+      }
+      setLoaded(true)
+    })
+    return () => {
+      cancelled = true
     }
-    setLoaded(true)
   }, [])
 
   // ---- persist on change (debounced) ----
   useEffect(() => {
     if (!loaded) return
     const t = setTimeout(() => {
-      const ok = saveState({ units, transactions, queue })
-      setSaveError(!ok)
+      saveState({ units, transactions, queue }).then((ok) => setSaveError(!ok))
     }, 400)
     return () => clearTimeout(t)
   }, [units, transactions, queue, loaded])
@@ -191,12 +196,13 @@ export function useDashboardState() {
 
   // ---- misc ----
   function refreshData() {
-    const saved = loadState()
-    if (saved) {
-      setUnits(Array.isArray(saved.units) ? saved.units : [])
-      setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
-      setQueue(Array.isArray(saved.queue) ? saved.queue : [])
-    }
+    loadState().then((saved) => {
+      if (saved) {
+        setUnits(Array.isArray(saved.units) ? saved.units : [])
+        setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
+        setQueue(Array.isArray(saved.queue) ? saved.queue : [])
+      }
+    })
   }
 
   function resetData() {
