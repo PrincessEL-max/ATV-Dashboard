@@ -1,5 +1,6 @@
-import { Plus } from 'lucide-react'
+import { Plus, Wallet, TrendingUp, Clock } from 'lucide-react'
 import { useDashboardState } from './hooks/useDashboardState'
+import { supabaseConfigured } from './lib/supabaseClient'
 import { formatRupiah, startOfDay, startOfWeek, startOfMonth } from './lib/format'
 import Header from './components/Header'
 import StatCard from './components/StatCard'
@@ -7,9 +8,16 @@ import UnitCard from './components/UnitCard'
 import QueuePanel from './components/QueuePanel'
 import RevenueChart from './components/RevenueChart'
 import PeakHoursChart from './components/PeakHoursChart'
-import { Wallet, TrendingUp, Clock } from 'lucide-react'
+import SetupScreen from './components/SetupScreen'
 
 export default function App() {
+  if (!supabaseConfigured) {
+    return <SetupScreen />
+  }
+  return <Dashboard />
+}
+
+function Dashboard() {
   const dash = useDashboardState()
 
   if (!dash.loaded) {
@@ -20,7 +28,7 @@ export default function App() {
     )
   }
 
-  const { units, transactions, queue, now, muted, saveError } = dash
+  const { units, transactions, queue, now, muted, loadError } = dash
 
   const todayStart = startOfDay(new Date()).getTime()
   const weekStart = startOfWeek(new Date()).getTime()
@@ -38,9 +46,9 @@ export default function App() {
       <div className="max-w-6xl mx-auto flex flex-col gap-5">
         <Header now={now} muted={muted} onToggleMute={() => dash.setMuted((m) => !m)} onRefresh={dash.refreshData} />
 
-        {saveError && (
+        {loadError && (
           <div className="text-xs rounded-md px-3 py-2 font-body bg-panel text-flag border border-flag">
-            Gagal menyimpan perubahan terakhir ke penyimpanan lokal browser.
+            Gagal terhubung ke database: {loadError}. Cek koneksi internet & isian file .env, lalu klik refresh.
           </div>
         )}
 
@@ -93,7 +101,7 @@ export default function App() {
 
         <div className="flex justify-end">
           <button onClick={dash.resetData} className="text-xs text-muted font-body">
-            Hapus semua data
+            Reset unit &amp; antrean
           </button>
         </div>
       </div>

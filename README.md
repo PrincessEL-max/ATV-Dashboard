@@ -14,22 +14,73 @@ src/
     QueuePanel.jsx     daftar tunggu
     RevenueChart.jsx   grafik omzet 14 hari
     PeakHoursChart.jsx grafik jam sibuk
+    SetupScreen.jsx    layar panduan kalau Supabase belum dikonfigurasi
   hooks/
-    useDashboardState.js   semua state, penyimpanan, timer, & alarm
+    useDashboardState.js   state React, langganan realtime, & alarm
   lib/
-    constants.js       tarif, durasi sesi, warna, unit default
+    constants.js       tarif, durasi sesi, warna
     format.js           format Rupiah, countdown, batas hari/minggu/bulan
-    storage.js           baca/tulis localStorage
+    supabaseClient.js   koneksi ke Supabase (baca dari env var)
+    db.js                 semua query & mapping row database <-> data di app
   App.jsx              nyusun semua komponen jadi satu halaman
   main.jsx             entry point React
   index.css            import font + tema warna Tailwind (lihat @theme)
+supabase/
+  schema.sql           bikin tabel + realtime + izin akses (jalankan sekali di Supabase)
 ```
 
 Kenapa dipisah gini: makin ke depan kalau mau nambah fitur (misal halaman
 riwayat transaksi, laporan cetak, atau multi-lokasi), tinggal nambah file
-baru di `components/` atau `lib/` tanpa bongkar file lain. `useDashboardState`
-adalah satu-satunya tempat yang megang state & logika bisnis — komponen di
-`components/` cuma nampilin data & manggil fungsi yang dikasih lewat props.
+baru di `components/` atau `lib/` tanpa bongkar file lain. Semua akses data
+lewat `lib/db.js` — jadi kalau nanti butuh ganti struktur database atau
+nambah tabel baru, komponen di `components/` nggak perlu disentuh.
+
+## Setup Supabase (biar semua device connect & sinkron)
+
+Dashboard ini sekarang butuh database beneran supaya data yang sama muncul
+di semua device (bukan lagi localStorage yang cuma nempel di satu browser).
+
+1. Bikin akun & project baru gratis di [supabase.com](https://supabase.com)
+   (pilih region Singapore biar paling deket).
+2. Di dashboard project, buka **SQL Editor** → **New query**, tempel isi
+   file `supabase/schema.sql` dari project ini, lalu **Run**. Ini bikin
+   3 tabel (`units`, `transactions`, `queue`), 2 unit ATV default, dan
+   menyalakan realtime.
+3. Buka **Project Settings → API**, salin **Project URL** dan
+   **anon public key**.
+4. Di folder project ini, copy `.env.example` jadi `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   lalu isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` dengan nilai
+   dari langkah 3.
+5. Jalankan seperti biasa:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   Buka dari device/browser lain (pakai URL yang sama setelah di-deploy,
+   atau IP lokal komputer buat tes di jaringan wifi yang sama) — begitu
+   satu device mengubah status unit, device lain otomatis update dalam
+   hitungan detik.
+
+**Penting soal tier gratis Supabase:** project gratis otomatis "tidur"
+(pause) kalau nggak ada aktivitas selama 7 hari, dan perlu diklik manual
+buat dibangunin lagi lewat dashboard Supabase. Karena usaha ATV-nya belum
+jalan, ini kemungkinan bakal kejadian di masa-masa sepi — bukan bug, cuma
+perlu dibangunin lagi sebelum dipakai. Di luar itu, batas gratisnya (500MB
+database, 200 koneksi realtime bersamaan) jauh lebih dari cukup buat
+skala dashboard ini.
+
+**Soal keamanan (baca sebelum nambah fitur booking online):** saat ini
+tabel di Supabase bisa diakses penuh oleh siapa pun yang tau URL + anon
+key (yang mana nempel di kode frontend, jadi teknisnya publik). Ini aman
+selama link dashboard cuma dipegang staf internal. Begitu ada halaman
+booking yang dibuka pelanggan umum, aturan akses (RLS policy) di
+`supabase/schema.sql` WAJIB diperketat dulu — ada catatan detailnya di
+komentar file itu.
+
+
 
 ## Menjalankan di komputer sendiri
 
@@ -55,26 +106,10 @@ Hasilnya ada di folder `dist/` — tinggal upload ke hosting statis mana pun
 npm run preview
 ```
 
-## Soal penyimpanan data
-
-Data (unit, transaksi, antrean) disimpan di **localStorage browser** —
-artinya nempel di satu browser/device aja. Kalau dashboard-nya dibuka dari
-device lain, datanya kosong lagi dari awal. Ini paling gampang buat mulai
-tapi ada batasnya:
-
-- Cocok kalau cuma dipakai dari satu perangkat (misal satu tablet/laptop
-  di meja operator).
-- Kalau nanti butuh beberapa device lihat data yang sama secara live
-  (misal ada tablet di lokasi ATV + laptop di kasir), langkah selanjutnya
-  adalah ganti isi `src/lib/storage.js` supaya baca/tulis ke backend
-  (contoh: Supabase, Firebase, atau API sendiri) bukan ke localStorage.
-  Karena semua pemanggilan baca/tulis data sudah lewat `loadState()` dan
-  `saveState()` di satu file itu, komponen lain nggak perlu diubah.
-
 ## Menyesuaikan tarif / tampilan
 
 - Tarif & durasi sesi: `src/lib/constants.js` (`RATE`, `SESSION_MIN`)
-- Unit ATV default saat pertama kali buka: `DEFAULT_UNITS` di file yang sama
+- Unit ATV default: diseed lewat `supabase/schema.sql`, atau tambah manual lewat tombol "Tambah Unit" di dashboard
 - Warna & font: `src/index.css`, di dalam blok `@theme`
 
 ## Version control (Git/GitHub)
@@ -105,6 +140,14 @@ Tinggal dorong ke GitHub:
 
 ## Deploy ke Vercel
 
+**Sebelum deploy ke mana pun** (Vercel atau Netlify): karena `.env` sengaja
+di-gitignore (isinya kredensial), file itu nggak ikut ke-push ke GitHub —
+jadi env var `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` perlu diisi
+ULANG secara manual di dashboard hosting-nya (bukan cuma di `.env` lokal),
+atau situs yang ter-deploy bakal nampilin layar setup terus. Di Vercel:
+**Project Settings → Environment Variables**. Di Netlify: **Site
+configuration → Environment variables**.
+
 File `vercel.json` udah disiapin (Vercel sebenernya juga auto-detect project
 Vite meski tanpa file ini, tapi ini bikin setting-nya eksplisit). Dua cara:
 
@@ -132,3 +175,36 @@ File `netlify.toml` juga udah disiapin kalau suatu saat mau pindah/coba
 Netlify — caranya mirip, tinggal ganti [app.netlify.com](https://app.netlify.com)
 → "Add new site" → "Import an existing project", atau pakai `netlify-cli`
 (`npm i -g netlify-cli && netlify login && netlify init && netlify deploy --prod`).
+
+## Roadmap fitur lanjutan
+
+Dashboard ini sekarang cuma alat operator internal. Kalau mau berkembang ke
+arah platform rental online lengkap, ini peta jalannya — dikelompokkan
+berdasarkan apa yang bisa langsung dikerjakan vs. yang perlu kamu siapkan
+sendiri dulu (akun pihak ketiga, dsb).
+
+**Bisa lanjut kapan aja, cukup nambah tabel & halaman baru (backend Supabase yang sekarang udah cukup):**
+- Sistem booking online + jadwal ketersediaan (perlu model "slot waktu",
+  bukan cuma status standby/disewa/servis kayak sekarang)
+- Manajemen inventaris & armada (jadwal servis, aksesori, riwayat pemakaian)
+- CRM dasar (profil pelanggan, riwayat sewa)
+- Laporan & analitik tambahan (tren booking, demografi) — sudah ada
+  fondasinya di `RevenueChart.jsx` & `PeakHoursChart.jsx`
+
+**Butuh kamu bikin akun/layanan pihak ketiga dulu sebelum bisa aku hubungkan:**
+- Payment gateway — perlu akun merchant (mis. Midtrans/Xendit buat pasar
+  Indonesia) + verifikasi bisnis. Kunci rahasianya juga wajib dipegang
+  backend/serverless function, gak boleh nempel di kode frontend.
+- Kirim promosi otomatis (WhatsApp/email/SMS) — perlu akun provider
+  (WhatsApp Business API, atau layanan email seperti Resend)
+- Kontrak/surat pernyataan yang sah secara hukum — signature pad sederhana
+  gampang dibikin, tapi soal keabsahan hukumnya sebaiknya cek ke provider
+  tanda tangan elektronik bersertifikat (mis. Privy, Digisign) atau
+  konsultasi hukum kalau ini bakal dipakai serius. Aku bukan pengacara jadi
+  gak bisa mastiin ini dari sisi legal.
+
+**Perlu dipikir skalanya dulu:**
+- Kompatibilitas mobile: dashboard ini sudah responsive (bisa dibuka dari
+  HP browser). Aplikasi mobile native terpisah (React Native/Flutter)
+  adalah project besar sendiri — biasanya lebih masuk akal ditunda sampai
+  ada kebutuhan nyata yang gak kekejar cuma dengan web biasa.

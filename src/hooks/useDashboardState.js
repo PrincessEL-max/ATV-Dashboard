@@ -1,13 +1,12 @@
-import { useState, useEffect, useRef } from 'react'
-import { DEFAULT_UNITS, RATE, SESSION_MIN } from '../lib/constants'
-import { loadState, saveState } from '../lib/storage'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import * as db from '../lib/db'
 
 export function useDashboardState() {
-  const [units, setUnits] = useState(DEFAULT_UNITS)
+  const [units, setUnits] = useState([])
   const [transactions, setTransactions] = useState([])
   const [queue, setQueue] = useState([])
   const [loaded, setLoaded] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+  const [loadError, setLoadError] = useState(null)
   const [now, setNow] = useState(Date.now())
   const [muted, setMuted] = useState(false)
 
@@ -18,26 +17,29 @@ export function useDashboardState() {
 
   const audioCtxRef = useRef(null)
 
-  // ---- load once on mount ----
-  useEffect(() => {
-    const saved = loadState()
-    if (saved) {
-      setUnits(Array.isArray(saved.units) && saved.units.length ? saved.units : DEFAULT_UNITS)
-      setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
-      setQueue(Array.isArray(saved.queue) ? saved.queue : [])
+  const refreshFromServer = useCallback(async () => {
+    try {
+      const data = await db.fetchAll()
+      setUnits(data.units)
+      setTransactions(data.transactions)
+      setQueue(data.queue)
+      setLoadError(null)
+    } catch (e) {
+      console.error('Gagal memuat data dari Supabase:', e)
+      setLoadError(e.message || 'Gagal memuat data')
+    } finally {
+      setLoaded(true)
     }
-    setLoaded(true)
   }, [])
 
-  // ---- persist on change (debounced) ----
+  // ---- initial load + realtime subscription ----
   useEffect(() => {
-    if (!loaded) return
-    const t = setTimeout(() => {
-      const ok = saveState({ units, transactions, queue })
-      setSaveError(!ok)
-    }, 400)
-    return () => clearTimeout(t)
-  }, [units, transactions, queue, loaded])
+    refreshFromServer()
+    const unsubscribe = db.subscribeToChanges(() => {
+      refreshFromServer()
+    })
+    return unsubscribe
+  }, [refreshFromServer])
 
   // ---- 1s clock tick, drives all countdowns ----
   useEffect(() => {
@@ -84,21 +86,31 @@ export function useDashboardState() {
   }, [now, muted, units])
 
   // ---- unit actions ----
-  function addUnit() {
+  async function addUnit() {
     const name = window.prompt('Nama unit baru (contoh: ATV 03)')
     if (!name || !name.trim()) return
-    setUnits((prev) => [...prev, { id: 'u' + Date.now(), name: name.trim(), status: 'standby', session: null }])
+    try {
+      await db.insertUnit(name.trim())
+    } catch (e) {
+      window.alert('Gagal menambah unit: ' + e.message)
+    }
   }
 
-  function removeUnit(unit) {
+  async function removeUnit(unit) {
     if (!window.confirm(`Hapus ${unit.name}?`)) return
-    setUnits((prev) => prev.filter((u) => u.id !== unit.id))
+    try {
+      await db.deleteUnit(unit.id)
+    } catch (e) {
+      window.alert('Gagal menghapus unit: ' + e.message)
+    }
   }
 
-  function toggleMaintenance(unit, toMaintenance) {
-    setUnits((prev) =>
-      prev.map((u) => (u.id === unit.id ? { ...u, status: toMaintenance ? 'maintenance' : 'standby' } : u))
-    )
+  async function toggleMaintenance(unit, toMaintenance) {
+    try {
+      await db.setUnitMaintenance(unit.id, toMaintenance)
+    } catch (e) {
+      window.alert('Gagal mengubah status unit: ' + e.message)
+    }
   }
 
   // ---- start-session inline form ----
@@ -114,70 +126,55 @@ export function useDashboardState() {
     setPendingQueueId(null)
   }
 
-  function confirmStart(unit) {
+  async function confirmStart(unit) {
     if (!formName.trim()) return
-    const startTime = Date.now()
-    const endTime = startTime + formSessions * SESSION_MIN * 60 * 1000
-    const amount = formSessions * RATE
     const customerName = formName.trim()
-
-    setUnits((prev) =>
-      prev.map((u) =>
-        u.id === unit.id ? { ...u, status: 'renting', session: { customerName, sessions: formSessions, startTime, endTime } } : u
-      )
-    )
-    setTransactions((prev) => [
-      ...prev,
-      {
-        id: 't' + startTime + Math.random().toString(36).slice(2, 6),
-        unitId: unit.id,
-        unitName: unit.name,
-        customerName,
-        sessions: formSessions,
-        amount,
-        startTime,
-      },
-    ])
-    if (pendingQueueId) setQueue((prev) => prev.filter((q) => q.id !== pendingQueueId))
-    setStartFormUnitId(null)
-    setPendingQueueId(null)
+    try {
+      const started = await db.startUnitSession(unit, customerName, formSessions)
+      if (!started) {
+        window.alert(`${unit.name} baru saja mulai dipakai dari device lain. Coba pilih unit lain.`)
+        return
+      }
+      if (pendingQueueId) await db.deleteQueueEntry(pendingQueueId)
+      setStartFormUnitId(null)
+      setPendingQueueId(null)
+    } catch (e) {
+      window.alert('Gagal memulai sesi: ' + e.message)
+    }
   }
 
-  function endSession(unit) {
+  async function endSession(unit) {
     if (!window.confirm(`Akhiri sesi ${unit.session ? unit.session.customerName : ''} sekarang?`)) return
-    setUnits((prev) => prev.map((u) => (u.id === unit.id ? { ...u, status: 'standby', session: null } : u)))
+    try {
+      await db.endUnitSession(unit)
+    } catch (e) {
+      window.alert('Gagal mengakhiri sesi: ' + e.message)
+    }
   }
 
-  function extendSession(unit) {
-    const startTime = Date.now()
-    setUnits((prev) =>
-      prev.map((u) => {
-        if (u.id !== unit.id || !u.session) return u
-        const base = Math.max(u.session.endTime, startTime)
-        return { ...u, session: { ...u.session, sessions: u.session.sessions + 1, endTime: base + SESSION_MIN * 60 * 1000 } }
-      })
-    )
-    setTransactions((prev) => [
-      ...prev,
-      {
-        id: 't' + startTime + Math.random().toString(36).slice(2, 6),
-        unitId: unit.id,
-        unitName: unit.name,
-        customerName: unit.session.customerName,
-        sessions: 1,
-        amount: RATE,
-        startTime,
-      },
-    ])
+  async function extendSession(unit) {
+    try {
+      await db.extendUnitSession(unit)
+    } catch (e) {
+      window.alert('Gagal menambah waktu: ' + e.message)
+    }
   }
 
   // ---- queue actions ----
-  function addToQueue(name) {
-    setQueue((prev) => [...prev, { id: 'q' + Date.now(), name: name.trim(), addedTime: Date.now() }])
+  async function addToQueue(name) {
+    try {
+      await db.insertQueueEntry(name.trim())
+    } catch (e) {
+      window.alert('Gagal menambah antrean: ' + e.message)
+    }
   }
 
-  function removeFromQueue(id) {
-    setQueue((prev) => prev.filter((q) => q.id !== id))
+  async function removeFromQueue(id) {
+    try {
+      await db.deleteQueueEntry(id)
+    } catch (e) {
+      window.alert('Gagal menghapus antrean: ' + e.message)
+    }
   }
 
   function startFromQueue(queueItem) {
@@ -191,30 +188,32 @@ export function useDashboardState() {
 
   // ---- misc ----
   function refreshData() {
-    const saved = loadState()
-    if (saved) {
-      setUnits(Array.isArray(saved.units) ? saved.units : [])
-      setTransactions(Array.isArray(saved.transactions) ? saved.transactions : [])
-      setQueue(Array.isArray(saved.queue) ? saved.queue : [])
-    }
+    refreshFromServer()
   }
 
-  function resetData() {
-    if (!window.confirm('Hapus semua data dashboard (unit, transaksi, antrean)? Tindakan ini tidak bisa dibatalkan.')) return
-    setUnits(DEFAULT_UNITS)
-    setTransactions([])
-    setQueue([])
-    saveState({ units: DEFAULT_UNITS, transactions: [], queue: [] })
+  async function resetData() {
+    if (!window.confirm('Hapus SEMUA data di database (unit, transaksi, antrean) untuk SEMUA device? Tindakan ini tidak bisa dibatalkan.')) return
+    try {
+      await Promise.all(units.map((u) => db.deleteUnit(u.id)))
+      await Promise.all(queue.map((q) => db.deleteQueueEntry(q.id)))
+      await db.insertUnit('ATV 01')
+      await db.insertUnit('ATV 02')
+      // transactions are kept intentionally — they're your revenue history,
+      // not something a "reset" should silently delete. Remove them
+      // directly in the Supabase dashboard if you really need to.
+    } catch (e) {
+      window.alert('Gagal mereset data: ' + e.message)
+    }
   }
 
   return {
     loaded,
+    loadError,
     units,
     transactions,
     queue,
     now,
     muted,
-    saveError,
     setMuted,
     startForm: { unitId: startFormUnitId, name: formName, sessions: formSessions },
     setFormName,
