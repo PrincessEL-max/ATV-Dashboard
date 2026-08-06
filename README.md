@@ -7,33 +7,42 @@ omzet, antrean, dan insight jam sibuk.
 
 ```
 src/
-  components/        komponen tampilan (tidak nyimpen state penting)
-    Header.jsx
+  pages/               satu file per halaman
+    DashboardPage.jsx    halaman utama: timer, status unit, omzet, antrean
+    FleetPage.jsx         halaman "Armada & Servis"
+  components/          komponen tampilan (tidak nyimpen state penting)
+    TopBar.jsx           brand + navigasi antar halaman
+    Header.jsx            jam live, mute alarm, refresh (khusus Dashboard)
     StatCard.jsx
-    UnitCard.jsx       kartu per unit ATV (timer, status, form mulai sewa)
-    QueuePanel.jsx     daftar tunggu
-    RevenueChart.jsx   grafik omzet 14 hari
-    PeakHoursChart.jsx grafik jam sibuk
-    SetupScreen.jsx    layar panduan kalau Supabase belum dikonfigurasi
+    UnitCard.jsx          kartu per unit ATV (timer, status, form mulai sewa)
+    FleetUnitCard.jsx     kartu per unit di halaman Armada (servis, riwayat)
+    AccessoriesPanel.jsx  daftar aksesori/perlengkapan
+    QueuePanel.jsx        daftar tunggu
+    RevenueChart.jsx      grafik omzet 14 hari
+    PeakHoursChart.jsx    grafik jam sibuk
+    SetupScreen.jsx        layar panduan kalau Supabase belum dikonfigurasi
   hooks/
-    useDashboardState.js   state React, langganan realtime, & alarm
+    useDashboardState.js  state halaman Dashboard, langganan realtime, alarm
+    useFleetState.js       state halaman Armada, langganan realtime
   lib/
     constants.js       tarif, durasi sesi, warna
-    format.js           format Rupiah, countdown, batas hari/minggu/bulan
-    supabaseClient.js   koneksi ke Supabase (baca dari env var)
-    db.js                 semua query & mapping row database <-> data di app
-  App.jsx              nyusun semua komponen jadi satu halaman
-  main.jsx             entry point React
-  index.css            import font + tema warna Tailwind (lihat @theme)
+    format.js            format Rupiah, countdown, batas hari/minggu/bulan
+    supabaseClient.js    koneksi ke Supabase (baca dari env var)
+    db.js                  query & mapping data sewa (unit, transaksi, antrean)
+    fleetDb.js              query & mapping data armada (servis, aksesori)
+  App.jsx              routing antar halaman
+  main.jsx              entry point React (bungkus BrowserRouter)
+  index.css              import font + tema warna Tailwind (lihat @theme)
 supabase/
-  schema.sql           bikin tabel + realtime + izin akses (jalankan sekali di Supabase)
+  schema.sql            semua tabel + realtime + izin akses — aman dijalankan ulang kapan pun ada migrasi baru
 ```
 
-Kenapa dipisah gini: makin ke depan kalau mau nambah fitur (misal halaman
-riwayat transaksi, laporan cetak, atau multi-lokasi), tinggal nambah file
-baru di `components/` atau `lib/` tanpa bongkar file lain. Semua akses data
-lewat `lib/db.js` — jadi kalau nanti butuh ganti struktur database atau
-nambah tabel baru, komponen di `components/` nggak perlu disentuh.
+Kenapa dipisah gini: `pages/` isinya satu file per halaman yang bisa dibuka
+lewat URL sendiri (`/` dan `/armada`), `components/` isinya potongan UI yang
+dipakai ulang, `lib/` isinya logika & akses data yang gak nyantol ke
+tampilan. Nambah halaman baru (misal nanti "Booking") tinggal bikin file
+baru di `pages/`, daftarin di `App.jsx`, dan tambahin link di `TopBar.jsx`
+— file lain nggak perlu disentuh.
 
 ## Setup Supabase (biar semua device connect & sinkron)
 
@@ -44,8 +53,11 @@ di semua device (bukan lagi localStorage yang cuma nempel di satu browser).
    (pilih region Singapore biar paling deket).
 2. Di dashboard project, buka **SQL Editor** → **New query**, tempel isi
    file `supabase/schema.sql` dari project ini, lalu **Run**. Ini bikin
-   3 tabel (`units`, `transactions`, `queue`), 2 unit ATV default, dan
-   menyalakan realtime.
+   semua tabel yang dipakai (unit ATV, transaksi, antrean, servis,
+   aksesori), 2 unit ATV default, dan menyalakan realtime. File ini aman
+   dijalankan ulang kapan pun — kalau nanti ada migrasi baru (kolom/tabel
+   tambahan), cukup jalankan ulang seluruh isinya, bagian yang sudah ada
+   otomatis dilewati.
 3. Buka **Project Settings → API**, salin **Project URL** dan
    **anon public key**.
 4. Di folder project ini, copy `.env.example` jadi `.env`:
@@ -178,15 +190,16 @@ Netlify — caranya mirip, tinggal ganti [app.netlify.com](https://app.netlify.c
 
 ## Roadmap fitur lanjutan
 
-Dashboard ini sekarang cuma alat operator internal. Kalau mau berkembang ke
-arah platform rental online lengkap, ini peta jalannya — dikelompokkan
-berdasarkan apa yang bisa langsung dikerjakan vs. yang perlu kamu siapkan
-sendiri dulu (akun pihak ketiga, dsb).
+Kalau mau berkembang ke arah platform rental online lengkap, ini peta
+jalannya — dikelompokkan berdasarkan apa yang bisa langsung dikerjakan vs.
+yang perlu kamu siapkan sendiri dulu (akun pihak ketiga, dsb).
+
+**✅ Sudah ada:** manajemen armada & servis (halaman "Armada & Servis" —
+jadwal servis per unit, riwayat pemakaian, inventaris aksesori).
 
 **Bisa lanjut kapan aja, cukup nambah tabel & halaman baru (backend Supabase yang sekarang udah cukup):**
 - Sistem booking online + jadwal ketersediaan (perlu model "slot waktu",
   bukan cuma status standby/disewa/servis kayak sekarang)
-- Manajemen inventaris & armada (jadwal servis, aksesori, riwayat pemakaian)
 - CRM dasar (profil pelanggan, riwayat sewa)
 - Laporan & analitik tambahan (tren booking, demografi) — sudah ada
   fondasinya di `RevenueChart.jsx` & `PeakHoursChart.jsx`

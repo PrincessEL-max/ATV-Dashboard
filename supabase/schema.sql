@@ -63,5 +63,62 @@ create policy "anon full access" on queue for all using (true) with check (true)
 
 -- ── Realtime ─────────────────────────────────────────────────────────
 -- Lets every connected device receive live updates when any device
--- changes a row (this is what makes multi-device sync work).
-alter publication supabase_realtime add table units, transactions, queue;
+-- changes a row (this is what makes multi-device sync work). Wrapped in
+-- a check so re-running this file doesn't error on tables already added.
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'units') then
+    alter publication supabase_realtime add table units;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'transactions') then
+    alter publication supabase_realtime add table transactions;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'queue') then
+    alter publication supabase_realtime add table queue;
+  end if;
+end $$;
+
+-- ══════════════════════════════════════════════════════════════════
+-- Migration: Fleet & maintenance management
+-- (added after the initial schema — re-run this whole file any time,
+-- it's safe: existing tables/columns are skipped, not duplicated)
+-- ══════════════════════════════════════════════════════════════════
+
+alter table units add column if not exists next_service_due date;
+
+create table if not exists service_logs (
+  id uuid primary key default gen_random_uuid(),
+  unit_id uuid references units(id) on delete cascade,
+  unit_name text not null,
+  service_date date not null default current_date,
+  description text not null,
+  cost numeric,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists accessories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  quantity integer not null default 0,
+  notes text,
+  updated_at timestamptz not null default now()
+);
+
+alter table service_logs enable row level security;
+alter table accessories enable row level security;
+
+drop policy if exists "anon full access" on service_logs;
+create policy "anon full access" on service_logs for all using (true) with check (true);
+
+drop policy if exists "anon full access" on accessories;
+create policy "anon full access" on accessories for all using (true) with check (true);
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'service_logs') then
+    alter publication supabase_realtime add table service_logs;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'accessories') then
+    alter publication supabase_realtime add table accessories;
+  end if;
+end $$;

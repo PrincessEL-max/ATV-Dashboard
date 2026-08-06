@@ -8,6 +8,7 @@ function unitFromRow(row) {
     id: row.id,
     name: row.name,
     status: row.status,
+    next_service_due: row.next_service_due,
     session: row.session_customer_name
       ? {
           customerName: row.session_customer_name,
