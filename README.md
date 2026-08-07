@@ -10,39 +10,49 @@ src/
   pages/               satu file per halaman
     DashboardPage.jsx    halaman utama: timer, status unit, omzet, antrean
     FleetPage.jsx         halaman "Armada & Servis"
+    BookingPage.jsx       halaman publik "/booking" (galeri foto, pilih jam, form)
   components/          komponen tampilan (tidak nyimpen state penting)
-    TopBar.jsx           brand + navigasi antar halaman
+    TopBar.jsx           brand + navigasi antar halaman (operator only)
     Header.jsx            jam live, mute alarm, refresh (khusus Dashboard)
     StatCard.jsx
     UnitCard.jsx          kartu per unit ATV (timer, status, form mulai sewa)
     FleetUnitCard.jsx     kartu per unit di halaman Armada (servis, riwayat)
     AccessoriesPanel.jsx  daftar aksesori/perlengkapan
     QueuePanel.jsx        daftar tunggu
+    BookingsPanel.jsx     panel booking online masuk (di halaman Dashboard)
+    AtvPhotoCard.jsx      kartu foto ATV di galeri booking (+ fallback placeholder)
+    TimeSlotGrid.jsx      grid pilihan jam, nunjukin slot yang udah kepesan
     RevenueChart.jsx      grafik omzet 14 hari
     PeakHoursChart.jsx    grafik jam sibuk
     SetupScreen.jsx        layar panduan kalau Supabase belum dikonfigurasi
   hooks/
     useDashboardState.js  state halaman Dashboard, langganan realtime, alarm
     useFleetState.js       state halaman Armada, langganan realtime
+    useBookingPage.js       state alur booking publik (pilih unit/jam/isi form)
+    useBookingsPanel.js      state panel booking masuk di sisi operator
   lib/
-    constants.js       tarif, durasi sesi, warna
+    constants.js       tarif, durasi sesi, jam operasional, warna
     format.js            format Rupiah, countdown, batas hari/minggu/bulan
+    scheduling.js         generate slot waktu & cek tabrakan jadwal
     supabaseClient.js    koneksi ke Supabase (baca dari env var)
     db.js                  query & mapping data sewa (unit, transaksi, antrean)
     fleetDb.js              query & mapping data armada (servis, aksesori)
+    bookingDb.js             query & mapping data booking online
   App.jsx              routing antar halaman
   main.jsx              entry point React (bungkus BrowserRouter)
   index.css              import font + tema warna Tailwind (lihat @theme)
+public/
+  atv-images/          taruh foto 6 ATV di sini (lihat README di dalamnya)
 supabase/
   schema.sql            semua tabel + realtime + izin akses — aman dijalankan ulang kapan pun ada migrasi baru
 ```
 
 Kenapa dipisah gini: `pages/` isinya satu file per halaman yang bisa dibuka
-lewat URL sendiri (`/` dan `/armada`), `components/` isinya potongan UI yang
-dipakai ulang, `lib/` isinya logika & akses data yang gak nyantol ke
-tampilan. Nambah halaman baru (misal nanti "Booking") tinggal bikin file
-baru di `pages/`, daftarin di `App.jsx`, dan tambahin link di `TopBar.jsx`
-— file lain nggak perlu disentuh.
+lewat URL sendiri (`/`, `/armada`, `/booking`), `components/` isinya
+potongan UI yang dipakai ulang, `lib/` isinya logika & akses data yang
+gak nyantol ke tampilan. Nambah halaman baru tinggal bikin file baru di
+`pages/`, daftarin di `App.jsx`, dan tambahin link di `TopBar.jsx` kalau
+itu halaman operator — file lain nggak perlu disentuh.
 
 ## Setup Supabase (biar semua device connect & sinkron)
 
@@ -117,6 +127,45 @@ Hasilnya ada di folder `dist/` — tinggal upload ke hosting statis mana pun
 ```bash
 npm run preview
 ```
+
+## Booking Online
+
+Halaman `/booking` (publik, gak ada link ke halaman operator — sengaja
+dipisah biar pelanggan gak nyasar ke tools internal) tempat pelanggan
+pilih ATV, tanggal, jam, durasi, lalu isi nama & nomor HP buat reservasi.
+
+**Foto 6 ATV:** taruh file foto di `public/atv-images/` dengan nama
+`atv-01.jpg` s/d `atv-06.jpg` — detail & format ada di
+`public/atv-images/README.md`. Selama file belum ada, kartunya otomatis
+nampilin ilustrasi placeholder, gak error/blank. Mau ganti path atau
+nambah unit ke-7 dst? Edit kolom `image_url` unit terkait lewat Supabase
+Table Editor.
+
+**Jam operasional & slot waktu:** diatur di `src/lib/constants.js`
+(`OPENING_HOUR`, `CLOSING_HOUR`, `SLOT_INTERVAL_MIN`, `BOOKING_DAYS_AHEAD`)
+— defaultnya 08:00–18:00, slot tiap 30 menit, bisa booking maks. 14 hari
+ke depan. Ubah angka-angka itu sesuai jam buka usahamu.
+
+**Soal "gak boleh double booking":** ini bukan cuma dicek di kode React,
+tapi dijamin langsung oleh database (constraint `no_overlapping_bookings`
+di `supabase/schema.sql`) — jadi walau dua orang klik "Pesan Sekarang" di
+detik yang sama buat slot yang sama, salah satunya PASTI ditolak
+otomatis oleh Supabase, bukan cuma diadu cepet-cepetan di sisi browser.
+
+**Booking masuk gimana ditindaklanjuti?** Muncul di panel "Booking Online
+Masuk" di halaman Dashboard operator, status awalnya "menunggu". Operator
+klik "Konfirmasi" atau "Batalkan" — belum ada notifikasi otomatis (WA/SMS)
+ke operator saat ada booking baru masuk, jadi untuk sekarang operator
+perlu sesekali cek halaman Dashboard. Pembayaran juga belum terhubung
+(lihat Roadmap) — jadi alurnya masih: pelanggan reservasi online → bayar
+& check-in langsung di lokasi.
+
+**Keterbatasan yang perlu kamu tahu:** sistem booking online ini belum
+terhubung ke status "Disewa" di halaman Dashboard walk-in. Artinya kalau
+operator mulai sesi walk-in di sebuah unit yang ternyata ada booking
+online 10 menit lagi, sistem belum otomatis mencegah/mengingatkan
+bentrokan itu — untuk sekarang operator perlu cek sendiri panel booking
+sebelum mulai sesi walk-in mendadak di jam-jam sibuk.
 
 ## Menyesuaikan tarif / tampilan
 
@@ -195,11 +244,11 @@ jalannya — dikelompokkan berdasarkan apa yang bisa langsung dikerjakan vs.
 yang perlu kamu siapkan sendiri dulu (akun pihak ketiga, dsb).
 
 **✅ Sudah ada:** manajemen armada & servis (halaman "Armada & Servis" —
-jadwal servis per unit, riwayat pemakaian, inventaris aksesori).
+jadwal servis per unit, riwayat pemakaian, inventaris aksesori); booking
+online + ketersediaan real-time (halaman publik "/booking" — lihat bagian
+tersendiri di bawah).
 
 **Bisa lanjut kapan aja, cukup nambah tabel & halaman baru (backend Supabase yang sekarang udah cukup):**
-- Sistem booking online + jadwal ketersediaan (perlu model "slot waktu",
-  bukan cuma status standby/disewa/servis kayak sekarang)
 - CRM dasar (profil pelanggan, riwayat sewa)
 - Laporan & analitik tambahan (tren booking, demografi) — sudah ada
   fondasinya di `RevenueChart.jsx` & `PeakHoursChart.jsx`

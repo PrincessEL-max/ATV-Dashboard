@@ -9,6 +9,7 @@ function unitFromRow(row) {
     name: row.name,
     status: row.status,
     next_service_due: row.next_service_due,
+    image_url: row.image_url,
     session: row.session_customer_name
       ? {
           customerName: row.session_customer_name,
@@ -86,6 +87,11 @@ export async function setUnitMaintenance(id, toMaintenance) {
     .from('units')
     .update({ status: toMaintenance ? 'maintenance' : 'standby' })
     .eq('id', id)
+  if (error) throw error
+}
+
+export async function updateUnitImage(id, imageUrl) {
+  const { error } = await supabase.from('units').update({ image_url: imageUrl || null }).eq('id', id)
   if (error) throw error
 }
 

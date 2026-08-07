@@ -5,6 +5,7 @@ import Header from '../components/Header'
 import StatCard from '../components/StatCard'
 import UnitCard from '../components/UnitCard'
 import QueuePanel from '../components/QueuePanel'
+import BookingsPanel from '../components/BookingsPanel'
 import RevenueChart from '../components/RevenueChart'
 import PeakHoursChart from '../components/PeakHoursChart'
 
@@ -78,6 +79,8 @@ export default function DashboardPage() {
           ))}
         </div>
       </div>
+
+      <BookingsPanel />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <QueuePanel queue={queue} onAdd={dash.addToQueue} onRemove={dash.removeFromQueue} onStart={dash.startFromQueue} hasAvailable={hasAvailable} />

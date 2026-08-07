@@ -122,3 +122,81 @@ begin
     alter publication supabase_realtime add table accessories;
   end if;
 end $$;
+
+-- ══════════════════════════════════════════════════════════════════
+-- Migration: Online booking + real-time availability
+-- (re-run this whole file any time — already-applied parts are skipped)
+-- ══════════════════════════════════════════════════════════════════
+
+-- Photos for the availability gallery. You add the actual image files
+-- yourself (see public/atv-images/ in the project) — this column just
+-- points each unit at its file.
+alter table units add column if not exists image_url text;
+
+-- Make sure there are 6 units (the booking gallery is built around 6
+-- photo slots). Only adds units that don't already exist by name, so
+-- this is safe even if you've renamed/removed the defaults.
+insert into units (name, status)
+select v.name, 'standby' from (values ('ATV 01'), ('ATV 02'), ('ATV 03'), ('ATV 04'), ('ATV 05'), ('ATV 06')) as v(name)
+where not exists (select 1 from units u where u.name = v.name);
+
+update units set image_url = '/atv-images/atv-01.jpg' where name = 'ATV 01' and image_url is null;
+update units set image_url = '/atv-images/atv-02.jpg' where name = 'ATV 02' and image_url is null;
+update units set image_url = '/atv-images/atv-03.jpg' where name = 'ATV 03' and image_url is null;
+update units set image_url = '/atv-images/atv-04.jpg' where name = 'ATV 04' and image_url is null;
+update units set image_url = '/atv-images/atv-05.jpg' where name = 'ATV 05' and image_url is null;
+update units set image_url = '/atv-images/atv-06.jpg' where name = 'ATV 06' and image_url is null;
+
+-- Needed for the EXCLUDE constraint below (lets a GiST index combine
+-- plain equality on unit_id with range-overlap on time_range).
+create extension if not exists btree_gist;
+
+create table if not exists bookings (
+  id uuid primary key default gen_random_uuid(),
+  unit_id uuid not null references units(id) on delete cascade,
+  unit_name text not null,
+  customer_name text not null,
+  customer_phone text not null,
+  booking_date date not null,
+  start_time time not null,
+  duration_minutes integer not null,
+  sessions integer not null,
+  amount numeric not null,
+  status text not null default 'pending' check (status in ('pending', 'confirmed', 'cancelled', 'completed')),
+  created_at timestamptz not null default now(),
+  time_range tsrange generated always as (
+    tsrange(
+      (booking_date + start_time)::timestamp,
+      (booking_date + start_time)::timestamp + make_interval(mins => duration_minutes)
+    )
+  ) stored
+);
+
+-- The actual "no double booking" guarantee: the database itself refuses
+-- to store two active (pending/confirmed) bookings for the same unit
+-- with overlapping time ranges — this holds even if two customers
+-- submit at the exact same instant, which a plain "check then insert"
+-- from the browser can't fully guarantee on its own.
+alter table bookings drop constraint if exists no_overlapping_bookings;
+alter table bookings add constraint no_overlapping_bookings
+  exclude using gist (unit_id with =, time_range with &&)
+  where (status in ('pending', 'confirmed'));
+
+alter table bookings enable row level security;
+
+-- TEMPORARY / same trust model as the other tables (see note near the
+-- top of this file) — anon can read/write everything for now. Extra
+-- consideration here: `bookings` holds customer phone numbers. Before a
+-- real public launch, replace the permissive SELECT policy with a view
+-- that exposes only unit_id/date/time/status for the public availability
+-- check, and keep customer_name/customer_phone readable only by staff
+-- (e.g. via a service-role backend function, not the anon key).
+drop policy if exists "anon full access" on bookings;
+create policy "anon full access" on bookings for all using (true) with check (true);
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'bookings') then
+    alter publication supabase_realtime add table bookings;
+  end if;
+end $$;

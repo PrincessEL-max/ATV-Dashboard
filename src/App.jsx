@@ -4,6 +4,18 @@ import TopBar from './components/TopBar'
 import SetupScreen from './components/SetupScreen'
 import DashboardPage from './pages/DashboardPage'
 import FleetPage from './pages/FleetPage'
+import BookingPage from './pages/BookingPage'
+
+function OperatorLayout({ children }) {
+  return (
+    <div className="min-h-screen p-4 md:p-6 bg-ink font-body">
+      <div className="max-w-6xl mx-auto flex flex-col gap-5">
+        <TopBar />
+        {children}
+      </div>
+    </div>
+  )
+}
 
 export default function App() {
   if (!supabaseConfigured) {
@@ -11,14 +23,25 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-6 bg-ink font-body">
-      <div className="max-w-6xl mx-auto flex flex-col gap-5">
-        <TopBar />
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/armada" element={<FleetPage />} />
-        </Routes>
-      </div>
-    </div>
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <OperatorLayout>
+            <DashboardPage />
+          </OperatorLayout>
+        }
+      />
+      <Route
+        path="/armada"
+        element={
+          <OperatorLayout>
+            <FleetPage />
+          </OperatorLayout>
+        }
+      />
+      {/* Public page — no operator TopBar/nav, customers shouldn't see internal tools */}
+      <Route path="/booking" element={<BookingPage />} />
+    </Routes>
   )
 }

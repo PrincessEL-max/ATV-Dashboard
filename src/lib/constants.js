@@ -1,6 +1,12 @@
 export const RATE = 25000 // Rp per session
 export const SESSION_MIN = 15 // minutes per session
 
+// Online booking config
+export const OPENING_HOUR = 8 // 08:00
+export const CLOSING_HOUR = 18 // last bookable start time before this
+export const SLOT_INTERVAL_MIN = 30 // time slot buttons every 30 min
+export const BOOKING_DAYS_AHEAD = 14 // customers can book up to 14 days out
+
 // status -> { label, tailwind color token }
 export const STATUS_META = {
   standby: { label: 'Standby', colorClass: 'bg-trail', textClass: 'text-trail' },
