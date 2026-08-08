@@ -200,3 +200,19 @@ begin
     alter publication supabase_realtime add table bookings;
   end if;
 end $$;
+
+-- ══════════════════════════════════════════════════════════════════
+-- Migration: Cash/payment tracking + booking check-in
+-- (re-run this whole file any time — already-applied parts are skipped)
+-- ══════════════════════════════════════════════════════════════════
+
+-- How a transaction (walk-in session OR a checked-in booking) got paid.
+-- No payment gateway yet (see README), so this is just a manual note the
+-- operator picks — 'cash' is the sensible default since that's the norm
+-- until online payment exists.
+alter table transactions add column if not exists payment_method text not null default 'cash';
+
+-- Links a transaction back to the booking it came from, if any (null for
+-- ordinary walk-in sessions). Lets you trace "this revenue came from an
+-- online booking" without duplicating data.
+alter table transactions add column if not exists booking_id uuid references bookings(id) on delete set null;

@@ -153,12 +153,17 @@ detik yang sama buat slot yang sama, salah satunya PASTI ditolak
 otomatis oleh Supabase, bukan cuma diadu cepet-cepetan di sisi browser.
 
 **Booking masuk gimana ditindaklanjuti?** Muncul di panel "Booking Online
-Masuk" di halaman Dashboard operator, status awalnya "menunggu". Operator
-klik "Konfirmasi" atau "Batalkan" — belum ada notifikasi otomatis (WA/SMS)
-ke operator saat ada booking baru masuk, jadi untuk sekarang operator
-perlu sesekali cek halaman Dashboard. Pembayaran juga belum terhubung
-(lihat Roadmap) — jadi alurnya masih: pelanggan reservasi online → bayar
-& check-in langsung di lokasi.
+Masuk" di halaman Dashboard operator. Operator bisa "Konfirmasi" dulu
+(sekadar tanda reservasinya valid), lalu begitu pelanggan datang dan bayar
+di lokasi, klik **"Check-in"** → pilih metode bayar (Cash/Transfer/Lainnya)
+→ "Mulai Timer". Ini otomatis: mulai countdown di unit yang bersangkutan
+(sama seperti "Mulai Sewa" walk-in), catat pemasukannya di laporan omzet,
+dan ubah status booking jadi "selesai". Belum ada notifikasi otomatis
+(WA/SMS) ke operator saat ada booking baru masuk, jadi untuk sekarang
+operator perlu sesekali cek halaman Dashboard. Pembayaran online lewat
+gateway juga belum ada (lihat Roadmap) — jadi alurnya masih: pelanggan
+reservasi online → bayar & check-in langsung di lokasi (cash, transfer,
+atau apa pun yang kamu terima).
 
 **Keterbatasan yang perlu kamu tahu:** sistem booking online ini belum
 terhubung ke status "Disewa" di halaman Dashboard walk-in. Artinya kalau

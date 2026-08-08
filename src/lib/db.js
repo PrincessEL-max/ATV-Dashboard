@@ -30,6 +30,8 @@ function transactionFromRow(row) {
     sessions: row.sessions,
     amount: Number(row.amount),
     startTime: new Date(row.start_time).getTime(),
+    paymentMethod: row.payment_method,
+    bookingId: row.booking_id,
   }
 }
 
@@ -99,7 +101,7 @@ export async function updateUnitImage(id, imageUrl) {
 // session on this unit first — the .eq('status','standby') guard means the
 // update matches zero rows in that race, which we detect via the empty
 // `data` array from .select().
-export async function startUnitSession(unit, customerName, sessions) {
+export async function startUnitSession(unit, customerName, sessions, paymentMethod = 'cash') {
   const startTime = new Date()
   const endTime = new Date(startTime.getTime() + sessions * SESSION_MIN * 60 * 1000)
 
@@ -126,6 +128,7 @@ export async function startUnitSession(unit, customerName, sessions) {
     sessions,
     amount: sessions * RATE,
     start_time: startTime.toISOString(),
+    payment_method: paymentMethod,
   })
   if (txError) throw txError
   return true
@@ -145,7 +148,7 @@ export async function endUnitSession(unit) {
   if (error) throw error
 }
 
-export async function extendUnitSession(unit) {
+export async function extendUnitSession(unit, paymentMethod = 'cash') {
   if (!unit.session) return
   const now = Date.now()
   const base = Math.max(unit.session.endTime, now)
@@ -165,6 +168,7 @@ export async function extendUnitSession(unit) {
     sessions: 1,
     amount: RATE,
     start_time: new Date(now).toISOString(),
+    payment_method: paymentMethod,
   })
   if (txError) throw txError
 }

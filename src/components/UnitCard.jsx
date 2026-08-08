@@ -1,5 +1,5 @@
 import { Play, Square, Wrench, Plus, ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
-import { RATE, SESSION_MIN, STATUS_META } from '../lib/constants'
+import { RATE, SESSION_MIN, STATUS_META, PAYMENT_METHODS } from '../lib/constants'
 import { formatCountdown, formatRupiah } from '../lib/format'
 
 export default function UnitCard({
@@ -8,10 +8,12 @@ export default function UnitCard({
   formOpen,
   formName,
   formSessions,
+  formPaymentMethod,
   onOpenForm,
   onCloseForm,
   onNameChange,
   onSessionsChange,
+  onPaymentMethodChange,
   onConfirmStart,
   onEnd,
   onExtend,
@@ -126,6 +128,19 @@ export default function UnitCard({
           <div className="text-xs flex justify-between font-body text-muted">
             <span>{formSessions * SESSION_MIN} menit</span>
             <span className="text-trail font-semibold">{formatRupiah(formSessions * RATE)}</span>
+          </div>
+          <div className="flex gap-1.5">
+            {PAYMENT_METHODS.map((m) => (
+              <button
+                key={m.value}
+                onClick={() => onPaymentMethodChange(m.value)}
+                className={`flex-1 rounded px-2 py-1 text-xs font-body ${
+                  formPaymentMethod === m.value ? 'bg-trail text-ink font-semibold' : 'bg-panel text-muted border border-line'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
           <div className="flex gap-2 mt-1">
             <button

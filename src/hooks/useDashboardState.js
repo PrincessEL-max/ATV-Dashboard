@@ -13,6 +13,7 @@ export function useDashboardState() {
   const [startFormUnitId, setStartFormUnitId] = useState(null)
   const [formName, setFormName] = useState('')
   const [formSessions, setFormSessions] = useState(1)
+  const [formPaymentMethod, setFormPaymentMethod] = useState('cash')
   const [pendingQueueId, setPendingQueueId] = useState(null)
 
   const audioCtxRef = useRef(null)
@@ -118,6 +119,7 @@ export function useDashboardState() {
     setStartFormUnitId(unit.id)
     setFormName('')
     setFormSessions(1)
+    setFormPaymentMethod('cash')
     setPendingQueueId(null)
   }
 
@@ -130,7 +132,7 @@ export function useDashboardState() {
     if (!formName.trim()) return
     const customerName = formName.trim()
     try {
-      const started = await db.startUnitSession(unit, customerName, formSessions)
+      const started = await db.startUnitSession(unit, customerName, formSessions, formPaymentMethod)
       if (!started) {
         window.alert(`${unit.name} baru saja mulai dipakai dari device lain. Coba pilih unit lain.`)
         return
@@ -152,9 +154,9 @@ export function useDashboardState() {
     }
   }
 
-  async function extendSession(unit) {
+  async function extendSession(unit, paymentMethod = 'cash') {
     try {
-      await db.extendUnitSession(unit)
+      await db.extendUnitSession(unit, paymentMethod)
     } catch (e) {
       window.alert('Gagal menambah waktu: ' + e.message)
     }
@@ -215,9 +217,10 @@ export function useDashboardState() {
     now,
     muted,
     setMuted,
-    startForm: { unitId: startFormUnitId, name: formName, sessions: formSessions },
+    startForm: { unitId: startFormUnitId, name: formName, sessions: formSessions, paymentMethod: formPaymentMethod },
     setFormName,
     setFormSessions,
+    setFormPaymentMethod,
     addUnit,
     removeUnit,
     toggleMaintenance,

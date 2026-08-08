@@ -88,3 +88,46 @@ export async function updateBookingStatus(id, status) {
   const { error } = await supabase.from('bookings').update({ status }).eq('id', id)
   if (error) throw error
 }
+
+// Customer physically arrived and paid — starts the actual timer on their
+// unit (same as a walk-in "Mulai Sewa") AND records it in `transactions`
+// so it counts toward the revenue reports, linked back to this booking.
+// Returns { success: false, reason: 'unit_busy' } if the unit is already
+// renting to someone else right now (e.g. a walk-in customer took it, or
+// an earlier booking on it is still running) — the operator should sort
+// that out in person rather than the app guessing.
+export async function checkInBooking(booking, paymentMethod = 'cash') {
+  const startTime = new Date()
+  const endTime = new Date(startTime.getTime() + booking.durationMinutes * 60 * 1000)
+
+  const { data: unitRows, error: unitError } = await supabase
+    .from('units')
+    .update({
+      status: 'renting',
+      session_customer_name: booking.customerName,
+      session_sessions: booking.sessions,
+      session_start_time: startTime.toISOString(),
+      session_end_time: endTime.toISOString(),
+    })
+    .eq('id', booking.unitId)
+    .eq('status', 'standby')
+    .select()
+
+  if (unitError) throw unitError
+  if (!unitRows || unitRows.length === 0) return { success: false, reason: 'unit_busy' }
+
+  const { error: txError } = await supabase.from('transactions').insert({
+    unit_id: booking.unitId,
+    unit_name: booking.unitName,
+    customer_name: booking.customerName,
+    sessions: booking.sessions,
+    amount: booking.amount,
+    start_time: startTime.toISOString(),
+    payment_method: paymentMethod,
+    booking_id: booking.id,
+  })
+  if (txError) throw txError
+
+  await updateBookingStatus(booking.id, 'completed')
+  return { success: true }
+}

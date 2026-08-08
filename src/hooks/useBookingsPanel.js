@@ -39,5 +39,16 @@ export function useBookingsPanel() {
     }
   }
 
-  return { bookings, loaded, confirmBooking, cancelBooking }
+  async function checkIn(booking, paymentMethod) {
+    try {
+      const result = await bookingDb.checkInBooking(booking, paymentMethod)
+      if (!result.success) {
+        window.alert(`${booking.unitName} sedang dipakai orang lain saat ini. Selesaikan/pindahkan dulu sesi yang sedang jalan sebelum check-in booking ini.`)
+      }
+    } catch (e) {
+      window.alert('Gagal check-in: ' + e.message)
+    }
+  }
+
+  return { bookings, loaded, confirmBooking, cancelBooking, checkIn }
 }

@@ -65,10 +65,12 @@ export default function DashboardPage() {
               formOpen={dash.startForm.unitId === unit.id}
               formName={dash.startForm.name}
               formSessions={dash.startForm.sessions}
+              formPaymentMethod={dash.startForm.paymentMethod}
               onOpenForm={dash.openForm}
               onCloseForm={dash.closeForm}
               onNameChange={dash.setFormName}
               onSessionsChange={dash.setFormSessions}
+              onPaymentMethodChange={dash.setFormPaymentMethod}
               onConfirmStart={dash.confirmStart}
               onEnd={dash.endSession}
               onExtend={dash.extendSession}

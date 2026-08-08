@@ -7,6 +7,12 @@ export const CLOSING_HOUR = 18 // last bookable start time before this
 export const SLOT_INTERVAL_MIN = 30 // time slot buttons every 30 min
 export const BOOKING_DAYS_AHEAD = 14 // customers can book up to 14 days out
 
+export const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'other', label: 'Lainnya' },
+]
+
 // status -> { label, tailwind color token }
 export const STATUS_META = {
   standby: { label: 'Standby', colorClass: 'bg-trail', textClass: 'text-trail' },
