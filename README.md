@@ -1,4 +1,4 @@
-# Adventure ATV — Dashboard Operator
+# Adventure ATV
 
 Dashboard operator buat sewa ATV: timer sesi 15 menit, status unit, rekap
 omzet, antrean, dan insight jam sibuk.
