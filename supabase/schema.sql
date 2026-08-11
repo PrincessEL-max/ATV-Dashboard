@@ -216,3 +216,53 @@ alter table transactions add column if not exists payment_method text not null d
 -- ordinary walk-in sessions). Lets you trace "this revenue came from an
 -- online booking" without duplicating data.
 alter table transactions add column if not exists booking_id uuid references bookings(id) on delete set null;
+
+-- ══════════════════════════════════════════════════════════════════
+-- Migration: CRM (customer profiles + rental history)
+-- (re-run this whole file any time — already-applied parts are skipped)
+-- ══════════════════════════════════════════════════════════════════
+
+create table if not exists customers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  phone text unique,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+-- Nullable on purpose: walk-in sessions only get linked to a customer if
+-- the operator bothers to type a phone number (optional field); older
+-- transactions from before this migration existed will just stay
+-- unlinked — there's no reliable way to match them after the fact.
+alter table transactions add column if not exists customer_id uuid references customers(id) on delete set null;
+alter table bookings add column if not exists customer_id uuid references customers(id) on delete set null;
+
+alter table customers enable row level security;
+drop policy if exists "anon full access" on customers;
+create policy "anon full access" on customers for all using (true) with check (true);
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'customers') then
+    alter publication supabase_realtime add table customers;
+  end if;
+end $$;
+
+-- Pre-aggregated per-customer numbers so the Customers page doesn't have
+-- to pull every transaction and sum it client-side. security_invoker
+-- means this view respects whoever's RLS is querying it (matters once
+-- you tighten the permissive policies above).
+drop view if exists customer_stats;
+create view customer_stats with (security_invoker = true) as
+select
+  c.id,
+  c.name,
+  c.phone,
+  c.notes,
+  c.created_at,
+  count(t.id) as total_visits,
+  coalesce(sum(t.amount), 0) as total_spent,
+  max(t.start_time) as last_visit
+from customers c
+left join transactions t on t.customer_id = c.id
+group by c.id;

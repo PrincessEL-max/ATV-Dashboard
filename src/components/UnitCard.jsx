@@ -7,11 +7,13 @@ export default function UnitCard({
   now,
   formOpen,
   formName,
+  formPhone,
   formSessions,
   formPaymentMethod,
   onOpenForm,
   onCloseForm,
   onNameChange,
+  onPhoneChange,
   onSessionsChange,
   onPaymentMethodChange,
   onConfirmStart,
@@ -108,6 +110,12 @@ export default function UnitCard({
             value={formName}
             onChange={(e) => onNameChange(e.target.value)}
             placeholder="Nama penyewa"
+            className="rounded px-2 py-1.5 text-sm font-body bg-panel text-sand border border-line"
+          />
+          <input
+            value={formPhone}
+            onChange={(e) => onPhoneChange(e.target.value)}
+            placeholder="No. HP (opsional, buat data pelanggan)"
             className="rounded px-2 py-1.5 text-sm font-body bg-panel text-sand border border-line"
           />
           <div className="flex items-center justify-between">

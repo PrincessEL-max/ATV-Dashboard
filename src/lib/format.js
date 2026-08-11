@@ -32,6 +32,13 @@ export function startOfWeek(d) {
   return x
 }
 
+export function toWhatsAppLink(phone, message) {
+  let digits = (phone || '').replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1)
+  else if (!digits.startsWith('62')) digits = '62' + digits
+  return `https://wa.me/${digits}${message ? `?text=${encodeURIComponent(message)}` : ''}`
+}
+
 export function startOfMonth(d) {
   const x = startOfDay(d)
   x.setDate(1)

@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { RATE, SESSION_MIN } from './constants'
+import { upsertCustomerByPhone } from './customerDb'
 
 /* ---- row <-> app-shape mapping ---- */
 
@@ -101,7 +102,7 @@ export async function updateUnitImage(id, imageUrl) {
 // session on this unit first — the .eq('status','standby') guard means the
 // update matches zero rows in that race, which we detect via the empty
 // `data` array from .select().
-export async function startUnitSession(unit, customerName, sessions, paymentMethod = 'cash') {
+export async function startUnitSession(unit, customerName, sessions, paymentMethod = 'cash', customerPhone = '') {
   const startTime = new Date()
   const endTime = new Date(startTime.getTime() + sessions * SESSION_MIN * 60 * 1000)
 
@@ -121,6 +122,8 @@ export async function startUnitSession(unit, customerName, sessions, paymentMeth
   if (error) throw error
   if (!data || data.length === 0) return false // race: someone else grabbed it first
 
+  const customerId = await upsertCustomerByPhone(customerName, customerPhone)
+
   const { error: txError } = await supabase.from('transactions').insert({
     unit_id: unit.id,
     unit_name: unit.name,
@@ -129,6 +132,7 @@ export async function startUnitSession(unit, customerName, sessions, paymentMeth
     amount: sessions * RATE,
     start_time: startTime.toISOString(),
     payment_method: paymentMethod,
+    customer_id: customerId,
   })
   if (txError) throw txError
   return true

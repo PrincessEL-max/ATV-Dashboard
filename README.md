@@ -11,6 +11,8 @@ src/
     DashboardPage.jsx    halaman utama: timer, status unit, omzet, antrean
     FleetPage.jsx         halaman "Armada & Servis"
     BookingPage.jsx       halaman publik "/booking" (galeri foto, pilih jam, form)
+    CustomersPage.jsx      halaman "Pelanggan" (CRM)
+    ReportsPage.jsx         halaman "Laporan" (analitik lebih dalam)
   components/          komponen tampilan (tidak nyimpen state penting)
     TopBar.jsx           brand + navigasi antar halaman (operator only)
     Header.jsx            jam live, mute alarm, refresh (khusus Dashboard)
@@ -22,7 +24,11 @@ src/
     BookingsPanel.jsx     panel booking online masuk (di halaman Dashboard)
     AtvPhotoCard.jsx      kartu foto ATV di galeri booking (+ fallback placeholder)
     TimeSlotGrid.jsx      grid pilihan jam, nunjukin slot yang udah kepesan
-    RevenueChart.jsx      grafik omzet 14 hari
+    RevenueChart.jsx      grafik omzet 14 hari (ringkas, di Dashboard)
+    RevenueTrendChart.jsx  grafik omzet dengan toggle harian/mingguan/bulanan (di Laporan)
+    PaymentBreakdownChart.jsx  breakdown metode bayar (di Laporan)
+    FleetPerformanceChart.jsx   perbandingan omzet antar unit (di Laporan)
+    BookingTrendChart.jsx        tren booking per status (di Laporan)
     PeakHoursChart.jsx    grafik jam sibuk
     SetupScreen.jsx        layar panduan kalau Supabase belum dikonfigurasi
   hooks/
@@ -30,14 +36,18 @@ src/
     useFleetState.js       state halaman Armada, langganan realtime
     useBookingPage.js       state alur booking publik (pilih unit/jam/isi form)
     useBookingsPanel.js      state panel booking masuk di sisi operator
+    useCustomersPage.js       state halaman Pelanggan (cari, riwayat, catatan)
+    useReportsData.js          state & agregasi halaman Laporan
   lib/
-    constants.js       tarif, durasi sesi, jam operasional, warna
-    format.js            format Rupiah, countdown, batas hari/minggu/bulan
+    constants.js       tarif, durasi sesi, jam operasional, metode bayar, warna
+    format.js            format Rupiah, countdown, batas hari/minggu/bulan, link WA
     scheduling.js         generate slot waktu & cek tabrakan jadwal
+    analytics.js           fungsi agregasi buat chart-chart di Laporan
     supabaseClient.js    koneksi ke Supabase (baca dari env var)
     db.js                  query & mapping data sewa (unit, transaksi, antrean)
     fleetDb.js              query & mapping data armada (servis, aksesori)
     bookingDb.js             query & mapping data booking online
+    customerDb.js             query & mapping data pelanggan (CRM)
   App.jsx              routing antar halaman
   main.jsx              entry point React (bungkus BrowserRouter)
   index.css              import font + tema warna Tailwind (lihat @theme)
@@ -172,6 +182,38 @@ online 10 menit lagi, sistem belum otomatis mencegah/mengingatkan
 bentrokan itu — untuk sekarang operator perlu cek sendiri panel booking
 sebelum mulai sesi walk-in mendadak di jam-jam sibuk.
 
+## Pelanggan (CRM)
+
+Halaman `/pelanggan` — daftar pelanggan otomatis kebentuk dari nomor HP
+yang diisi saat check-in booking online, atau (opsional) yang diisi
+operator saat mulai sesi walk-in di Dashboard. Nomor HP dipakai sebagai
+kunci: kalau nomornya sama, dianggap pelanggan yang sama dan riwayatnya
+digabung.
+
+Per pelanggan bisa dilihat: total kunjungan & total belanja sepanjang
+waktu, riwayat sewa (klik buat expand), catatan bebas (preferensi,
+permintaan khusus), dan tombol **Kirim WA** yang langsung buka WhatsApp
+ke nomor itu (pakai link `wa.me`, jadi gak butuh akun/API apa pun —
+tapi ini kirim satu-satu manual, bukan broadcast massal).
+
+**Keterbatasan:** transaksi walk-in dari SEBELUM migrasi ini (dan yang
+operatornya gak isi nomor HP) gak akan otomatis nyambung ke profil
+pelanggan manapun — nggak ada cara diandalkan buat mencocokkan itu
+belakangan tanpa nomor HP.
+
+## Laporan
+
+Halaman `/laporan` — lebih dalam dari yang di Dashboard: tren omzet
+dengan pilihan tampilan harian/mingguan/bulanan, performa tiap unit ATV
+(omzet & jumlah sesi), breakdown metode pembayaran (cash/transfer/lainnya),
+dan tren booking online 14 hari terakhir per status.
+
+"Demografi pelanggan" dari daftar fitur awal sengaja gak dibikin literal
+(umur/gender dsb) — selain datanya emang gak dikumpulkan, itu masuk
+kategori data sensitif yang sebaiknya gak asal ditambahin tanpa alasan
+jelas. Sebagai gantinya, angka pelanggan baru vs berulang bisa dilihat
+di halaman Pelanggan.
+
 ## Menyesuaikan tarif / tampilan
 
 - Tarif & durasi sesi: `src/lib/constants.js` (`RATE`, `SESSION_MIN`)
@@ -250,13 +292,8 @@ yang perlu kamu siapkan sendiri dulu (akun pihak ketiga, dsb).
 
 **✅ Sudah ada:** manajemen armada & servis (halaman "Armada & Servis" —
 jadwal servis per unit, riwayat pemakaian, inventaris aksesori); booking
-online + ketersediaan real-time (halaman publik "/booking" — lihat bagian
-tersendiri di bawah).
-
-**Bisa lanjut kapan aja, cukup nambah tabel & halaman baru (backend Supabase yang sekarang udah cukup):**
-- CRM dasar (profil pelanggan, riwayat sewa)
-- Laporan & analitik tambahan (tren booking, demografi) — sudah ada
-  fondasinya di `RevenueChart.jsx` & `PeakHoursChart.jsx`
+online + ketersediaan real-time (halaman publik "/booking"); CRM dasar
+(halaman "Pelanggan"); laporan & analitik lebih dalam (halaman "Laporan").
 
 **Butuh kamu bikin akun/layanan pihak ketiga dulu sebelum bisa aku hubungkan:**
 - Payment gateway — perlu akun merchant (mis. Midtrans/Xendit buat pasar

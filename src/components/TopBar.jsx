@@ -19,6 +19,12 @@ export default function TopBar() {
         <NavLink to="/armada" className={linkClass}>
           Armada &amp; Servis
         </NavLink>
+        <NavLink to="/pelanggan" className={linkClass}>
+          Pelanggan
+        </NavLink>
+        <NavLink to="/laporan" className={linkClass}>
+          Laporan
+        </NavLink>
       </nav>
     </div>
   )

@@ -5,6 +5,8 @@ import SetupScreen from './components/SetupScreen'
 import DashboardPage from './pages/DashboardPage'
 import FleetPage from './pages/FleetPage'
 import BookingPage from './pages/BookingPage'
+import CustomersPage from './pages/CustomersPage'
+import ReportsPage from './pages/ReportsPage'
 
 function OperatorLayout({ children }) {
   return (
@@ -37,6 +39,22 @@ export default function App() {
         element={
           <OperatorLayout>
             <FleetPage />
+          </OperatorLayout>
+        }
+      />
+      <Route
+        path="/pelanggan"
+        element={
+          <OperatorLayout>
+            <CustomersPage />
+          </OperatorLayout>
+        }
+      />
+      <Route
+        path="/laporan"
+        element={
+          <OperatorLayout>
+            <ReportsPage />
           </OperatorLayout>
         }
       />

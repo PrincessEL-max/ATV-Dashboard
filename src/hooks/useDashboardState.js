@@ -12,6 +12,7 @@ export function useDashboardState() {
 
   const [startFormUnitId, setStartFormUnitId] = useState(null)
   const [formName, setFormName] = useState('')
+  const [formPhone, setFormPhone] = useState('')
   const [formSessions, setFormSessions] = useState(1)
   const [formPaymentMethod, setFormPaymentMethod] = useState('cash')
   const [pendingQueueId, setPendingQueueId] = useState(null)
@@ -118,6 +119,7 @@ export function useDashboardState() {
   function openForm(unit) {
     setStartFormUnitId(unit.id)
     setFormName('')
+    setFormPhone('')
     setFormSessions(1)
     setFormPaymentMethod('cash')
     setPendingQueueId(null)
@@ -132,7 +134,7 @@ export function useDashboardState() {
     if (!formName.trim()) return
     const customerName = formName.trim()
     try {
-      const started = await db.startUnitSession(unit, customerName, formSessions, formPaymentMethod)
+      const started = await db.startUnitSession(unit, customerName, formSessions, formPaymentMethod, formPhone)
       if (!started) {
         window.alert(`${unit.name} baru saja mulai dipakai dari device lain. Coba pilih unit lain.`)
         return
@@ -217,8 +219,9 @@ export function useDashboardState() {
     now,
     muted,
     setMuted,
-    startForm: { unitId: startFormUnitId, name: formName, sessions: formSessions, paymentMethod: formPaymentMethod },
+    startForm: { unitId: startFormUnitId, name: formName, phone: formPhone, sessions: formSessions, paymentMethod: formPaymentMethod },
     setFormName,
+    setFormPhone,
     setFormSessions,
     setFormPaymentMethod,
     addUnit,

@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { upsertCustomerByPhone } from './customerDb'
 
 function bookingFromRow(row) {
   return {
@@ -7,6 +8,7 @@ function bookingFromRow(row) {
     unitName: row.unit_name,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
+    customerId: row.customer_id,
     bookingDate: row.booking_date,
     startTime: row.start_time.slice(0, 5), // 'HH:MM:SS' -> 'HH:MM'
     durationMinutes: row.duration_minutes,
@@ -46,6 +48,19 @@ export async function fetchUpcomingBookings() {
   return data.map(bookingFromRow)
 }
 
+// Every booking (any status) within a date range — used for the booking
+// trend chart on the Reports page (unlike fetchUpcomingBookings, this
+// includes completed/cancelled and past dates too).
+export async function fetchBookingsInRange(startDateStr, endDateStr) {
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('*')
+    .gte('booking_date', startDateStr)
+    .lte('booking_date', endDateStr)
+  if (error) throw error
+  return data.map(bookingFromRow)
+}
+
 export function subscribeToBookingChanges(onChange) {
   const channel = supabase
     .channel('atv-booking-changes')
@@ -60,6 +75,8 @@ export function subscribeToBookingChanges(onChange) {
 // A 'conflict' means the database's overlap constraint rejected it — someone
 // else grabbed that slot for that unit first. Any other error is thrown.
 export async function createBooking({ unit, customerName, customerPhone, date, startTime, durationMinutes, sessions, amount }) {
+  const customerId = await upsertCustomerByPhone(customerName, customerPhone)
+
   const { data, error } = await supabase
     .from('bookings')
     .insert({
@@ -67,6 +84,7 @@ export async function createBooking({ unit, customerName, customerPhone, date, s
       unit_name: unit.name,
       customer_name: customerName,
       customer_phone: customerPhone,
+      customer_id: customerId,
       booking_date: date,
       start_time: startTime,
       duration_minutes: durationMinutes,
@@ -125,6 +143,7 @@ export async function checkInBooking(booking, paymentMethod = 'cash') {
     start_time: startTime.toISOString(),
     payment_method: paymentMethod,
     booking_id: booking.id,
+    customer_id: booking.customerId,
   })
   if (txError) throw txError
 
