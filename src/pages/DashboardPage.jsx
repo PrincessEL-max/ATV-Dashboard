@@ -35,7 +35,7 @@ export default function DashboardPage() {
 
       {loadError && (
         <div className="text-xs rounded-md px-3 py-2 font-body bg-panel text-flag border border-flag">
-          Gagal terhubung ke database: {loadError}. Cek koneksi internet & isian file .env, lalu klik refresh.
+                    Gagal terhubung ke database: {loadError}. URL dipakai: [{import.meta.env.VITE_SUPABASE_URL}]
         </div>
       )}
 
