@@ -156,7 +156,7 @@ export function useDashboardState() {
     }
   }
 
-  async function extendSession(unit, paymentMethod = 'cash') {
+  async function extendSession(unit, paymentMethod = 'unpaid') {
     try {
       await db.extendUnitSession(unit, paymentMethod)
     } catch (e) {
