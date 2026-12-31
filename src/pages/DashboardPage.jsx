@@ -1,4 +1,5 @@
 import { Plus, Wallet, TrendingUp, Clock } from 'lucide-react'
+import { markTransactionPaid } from '../lib/db'
 import { useDashboardState } from '../hooks/useDashboardState'
 import { formatRupiah, startOfDay, startOfWeek, startOfMonth } from '../lib/format'
 import Header from '../components/Header'
@@ -22,9 +23,22 @@ export default function DashboardPage() {
   const weekStart = startOfWeek(new Date()).getTime()
   const monthStart = startOfMonth(new Date()).getTime()
 
-  const revenueToday = transactions.filter((t) => t.startTime >= todayStart).reduce((s, t) => s + t.amount, 0)
-  const revenueWeek = transactions.filter((t) => t.startTime >= weekStart).reduce((s, t) => s + t.amount, 0)
-  const revenueMonth = transactions.filter((t) => t.startTime >= monthStart).reduce((s, t) => s + t.amount, 0)
+  const paid = transactions.filter((t) => t.paymentMethod !== 'unpaid')
+  const unpaid = transactions.filter((t) => t.paymentMethod === 'unpaid')
+
+  async function markPaid(t, method) {
+    if (!window.confirm(`${t.customerName} sudah bayar ${formatRupiah(t.amount)}?`)) return
+    try {
+      await markTransactionPaid(t.id, method)
+      dash.refreshData()
+    } catch (e) {
+      window.alert('Gagal menandai lunas: ' + e.message)
+    }
+  }
+
+  const revenueToday = paid.filter((t) => t.startTime >= todayStart).reduce((s, t) => s + t.amount, 0)
+  const revenueWeek = paid.filter((t) => t.startTime >= weekStart).reduce((s, t) => s + t.amount, 0)
+  const revenueMonth = paid.filter((t) => t.startTime >= monthStart).reduce((s, t) => s + t.amount, 0)
   const sessionsToday = transactions.filter((t) => t.startTime >= todayStart).length
 
   const hasAvailable = units.some((u) => u.status === 'standby')
@@ -35,7 +49,7 @@ export default function DashboardPage() {
 
       {loadError && (
         <div className="text-xs rounded-md px-3 py-2 font-body bg-panel text-flag border border-flag">
-                    Gagal terhubung ke database: {loadError}. URL dipakai: [{import.meta.env.VITE_SUPABASE_URL}]
+                    Gagal terhubung ke database: {loadError}. Cek koneksi internet & isian file .env, lalu klik refresh.
         </div>
       )}
 
@@ -84,11 +98,34 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {unpaid.length > 0 && (
+        <div className="rounded-lg p-4 flex flex-col gap-2 bg-panel border border-flag">
+          <span className="text-sm uppercase tracking-wider text-flag font-body">
+            Belum Bayar ({formatRupiah(unpaid.reduce((s, t) => s + t.amount, 0))})
+          </span>
+          {unpaid.map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-sm font-body text-sand">
+              <span>
+                {t.customerName} &middot; {t.unitName} &middot; {formatRupiah(t.amount)}
+              </span>
+              <div className="flex gap-1.5">
+                <button onClick={() => markPaid(t, 'cash')} className="rounded px-2 py-1 text-xs bg-trail text-ink font-semibold">
+                  Lunas Cash
+                </button>
+                <button onClick={() => markPaid(t, 'transfer')} className="rounded px-2 py-1 text-xs bg-ink border border-line">
+                  Lunas Transfer
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <BookingsPanel />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <QueuePanel queue={queue} onAdd={dash.addToQueue} onRemove={dash.removeFromQueue} onStart={dash.startFromQueue} hasAvailable={hasAvailable} />
-        <RevenueChart transactions={transactions} />
+        <RevenueChart transactions={paid} />
         <PeakHoursChart transactions={transactions} />
       </div>
 
