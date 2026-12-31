@@ -63,7 +63,7 @@ export default function UnitCard({
               onClick={() => onExtend(unit)}
               className="flex-1 rounded-md py-2 text-sm flex items-center justify-center gap-1 font-body font-semibold bg-trail text-ink"
             >
-              <Plus size={14} /> 15 Menit
+              <Plus size={14} /> {SESSION_MIN} Menit
             </button>
           </div>
         </div>
@@ -119,7 +119,7 @@ export default function UnitCard({
             className="rounded px-2 py-1.5 text-sm font-body bg-panel text-sand border border-line"
           />
           <div className="flex items-center justify-between">
-            <span className="text-xs text-muted font-body">Sesi (15 mnt)</span>
+            <span className="text-xs text-muted font-body">Sesi ({SESSION_MIN} mnt)</span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => onSessionsChange(Math.max(1, formSessions - 1))}
