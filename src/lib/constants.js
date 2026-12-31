@@ -1,5 +1,5 @@
 export const RATE = 20000 // Rp per session
-export const SESSION_MIN = 15 // minutes per session
+export const SESSION_MIN = 10 // minutes per session
 
 // Online booking config
 export const OPENING_HOUR = 8 // 08:00
