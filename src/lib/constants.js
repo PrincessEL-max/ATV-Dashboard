@@ -1,4 +1,4 @@
-export const RATE = 25000 // Rp per session
+export const RATE = 20000 // Rp per session
 export const SESSION_MIN = 15 // minutes per session
 
 // Online booking config
@@ -11,6 +11,7 @@ export const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },
   { value: 'transfer', label: 'Transfer' },
   { value: 'other', label: 'Lainnya' },
+  { value: 'unpaid', label: 'Belum Bayar' },
 ]
 
 // status -> { label, tailwind color token }

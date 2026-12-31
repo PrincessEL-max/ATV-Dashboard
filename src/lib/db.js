@@ -152,7 +152,7 @@ export async function endUnitSession(unit) {
   if (error) throw error
 }
 
-export async function extendUnitSession(unit, paymentMethod = 'cash') {
+export async function extendUnitSession(unit, paymentMethod = 'unpaid') {
   if (!unit.session) return
   const now = Date.now()
   const base = Math.max(unit.session.endTime, now)
@@ -175,6 +175,11 @@ export async function extendUnitSession(unit, paymentMethod = 'cash') {
     payment_method: paymentMethod,
   })
   if (txError) throw txError
+}
+
+export async function markTransactionPaid(id, paymentMethod) {
+  const { error } = await supabase.from('transactions').update({ payment_method: paymentMethod }).eq('id', id)
+  if (error) throw error
 }
 
 /* ---- queue actions ---- */

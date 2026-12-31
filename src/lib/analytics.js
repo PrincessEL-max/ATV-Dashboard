@@ -32,7 +32,7 @@ export function revenueByPeriod(transactions, granularity) {
 
   return buckets.map((b) => ({
     label: b.label,
-    total: transactions.filter((t) => t.startTime >= b.start && t.startTime < b.end).reduce((s, t) => s + t.amount, 0),
+    total: transactions.filter((t) => t.paymentMethod !== 'unpaid' && t.startTime >= b.start && t.startTime < b.end).reduce((s, t) => s + t.amount, 0),
   }))
 }
 
@@ -49,7 +49,7 @@ export function fleetPerformance(transactions, units) {
       const matching = transactions.filter((t) => t.unitId === u.id)
       return {
         name: u.name,
-        totalRevenue: matching.reduce((s, t) => s + t.amount, 0),
+        totalRevenue: matching.filter((t) => t.paymentMethod !== 'unpaid').reduce((s, t) => s + t.amount, 0),
         totalSessions: matching.length,
       }
     })
