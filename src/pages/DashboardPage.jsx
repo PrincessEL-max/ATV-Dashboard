@@ -121,6 +121,23 @@ export default function DashboardPage() {
         </div>
       )}
 
+      <div className="rounded-lg p-4 bg-panel border border-line">
+        <div className="text-sm uppercase tracking-wider text-muted font-body mb-2">Naik Hari Ini per ATV</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm font-body text-sand">
+          {dash.units.map((u) => (
+            <div key={u.id} className="flex justify-between rounded px-3 py-2 bg-ink">
+              <span>{u.name}</span>
+              <span className="font-semibold">
+                {transactions
+                  .filter((t) => t.unitId === u.id && new Date(t.startTime).toDateString() === new Date().toDateString())
+                  .reduce((sum, t) => sum + t.sessions, 0)}
+                x
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <BookingsPanel />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
